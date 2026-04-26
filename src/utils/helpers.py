@@ -30,8 +30,37 @@ PROMPTS_V2 = load_v2_prompts()
 
 
 
-def safe_json_loads(text:str,default:Any):
+def get_text_content(response) -> str:
+    """Safely extract text from an LLM response.
+    
+    Newer Gemini models (gemini-flash-latest, etc.) return .content as a
+    list of content-part dicts instead of a plain string.  This helper
+    normalises both formats to a single string.
+    """
+    content = response.content if hasattr(response, "content") else response
+    if isinstance(content, str):
+        return content.strip()
+    if isinstance(content, list):
+        parts = []
+        for item in content:
+            if isinstance(item, dict):
+                text = item.get("text") or item.get("content") or ""
+                if text:
+                    parts.append(str(text))
+            elif isinstance(item, str):
+                parts.append(item)
+            else:
+                text = getattr(item, "text", None)
+                if text:
+                    parts.append(str(text))
+        return "".join(parts).strip()
+    return str(content).strip()
+
+
+def safe_json_loads(text,default:Any):
     """Robust JSON parser for messy LLM  outputs"""
+    if not isinstance(text, str):
+        text = get_text_content(text) if hasattr(text, 'content') else str(text)
     text = text.strip()
     try:
         if "{" in text and "}" in text:

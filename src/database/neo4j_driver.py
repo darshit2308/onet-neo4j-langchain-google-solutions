@@ -35,12 +35,20 @@ db = Neo4jManager()
 
 graph_db = Neo4jGraph(url=URI, username=USER, password=PWD)
 
-vector_store = Neo4jVector.from_existing_index(
-    embeddings,
-    url=URI,
-    username=USER,
-    password=PWD,
-    index_name="occupation_embeddings",
-    text_node_property="description",
-    
-)
+try:
+    vector_store = Neo4jVector.from_existing_index(
+        embedding=embeddings,
+        url=URI,
+        username=USER,
+        password=PWD,
+        index_name="occupation_embeddings",
+        text_node_property="title",
+    )
+    print("✅ Connected to Neo4j Vector Index.")
+except Exception as e:
+    print(f"⚠️ Neo4j Vector Index not ready: {e}")
+    print("   Vector search will be unavailable until you run run_ingestion.py")
+    class _MockVectorStore:
+        def similarity_search(self, *args, **kwargs):
+            return []
+    vector_store = _MockVectorStore()

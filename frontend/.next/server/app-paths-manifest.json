@@ -1,0 +1,5 @@
+{
+  "/(app)/chat/[id]/page": "app/(app)/chat/[id]/page.js",
+  "/(app)/chat/page": "app/(app)/chat/page.js",
+  "/(auth)/login/page": "app/(auth)/login/page.js"
+}

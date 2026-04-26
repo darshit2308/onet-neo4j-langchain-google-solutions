@@ -35,7 +35,7 @@ TAVILY_API_KEY = os.getenv("TAVILY_API_KEY")
 YOUTUBE_API_KEY = os.getenv("YOUTUBE_API_KEY")
 
 
-GEMINI_MODEL_NAME = "gemini-2.5-flash"
+GEMINI_MODEL_NAME = "gemma-3-27b-it"
 TEMPERATURE = 0.5
 
 

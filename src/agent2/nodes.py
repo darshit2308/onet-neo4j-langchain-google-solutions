@@ -8,7 +8,7 @@ from src.utils.helpers import (
     PROMPTS_V2, 
     safe_json_loads, 
     clean_role,
-
+    get_text_content,
 )
 
 from src.tools.formatting import format_link_section,format_gaps
@@ -42,11 +42,12 @@ def role_extractor_node(state:TalentAngelState):
     prompt = PROMPTS_V2.get("extraction_prompt","")
 
     try:
-        response = llm.invoke(
+        response = get_text_content(llm.invoke(
             prompt+f'\nQuery: "{query}"\nResume:{resume[:1500]}'
-        ).content.strip()
-    except Exception:
-        response = "{}"
+        ))
+    except Exception as e:
+        print(f"   ⚠️ Role Extractor LLM Error: {e}")
+        raise e
 
     data = safe_json_loads(response,{})
 
@@ -157,7 +158,7 @@ def supervisor_node(state:TalentAngelState):
     prompt = raw_prompt.format(query=query,intent=intent)
 
     try:
-        raw_response = llm.invoke(prompt).content.strip()
+        raw_response = get_text_content(llm.invoke(prompt))
         routes = safe_json_loads(raw_response,[])
         if not isinstance(routes,list):routes=[]
 
@@ -194,7 +195,7 @@ def pathfinder_node(state: TalentAngelState):
     context_prompt = raw_ctx.format(current_title=current.get('title'), target_role=target_role)
     
     try:
-        raw_search = llm.invoke(context_prompt).content.strip()
+        raw_search = get_text_content(llm.invoke(context_prompt))
         search_query = raw_search.replace("```text", "").replace("```", "").strip()
     except Exception:
         search_query = target_role
@@ -339,7 +340,7 @@ def project_architect_node(state: TalentAngelState):
     prompt = raw_prompt.format(role=role)
     
     try:
-        response = llm.invoke(prompt).content
+        response = get_text_content(llm.invoke(prompt))
         
         data = safe_json_loads(response, {})
         projects = data.get("projects", [])
@@ -452,7 +453,7 @@ Networking Tips: {chr(10).join('- ' + t for t in social.get("tips", [])) if soci
     if state.get("critic_feedback"):
         prompt += f"\n\nReviewer Feedback to Fix: {state['critic_feedback']}"
 
-    final = llm.invoke(prompt + "\n\n" + context).content
+    final = get_text_content(llm.invoke(prompt + "\n\n" + context))
     return {
         "final_response": final,
         "next_action": "critic",
@@ -476,7 +477,7 @@ def critic_node(state: TalentAngelState):
     prompt = raw_critic_prompt.format(draft=draft)
 
     try:
-        raw_response = llm.invoke(prompt).content.strip()
+        raw_response = get_text_content(llm.invoke(prompt))
         data = safe_json_loads(raw_response,{})
         score = int(data.get("score",8))
         feedback = data.get("feedback","looks good")

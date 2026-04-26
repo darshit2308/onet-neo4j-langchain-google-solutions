@@ -53,7 +53,11 @@ workflow.add_conditional_edges(
 
 )
 
-workflow.add_edge("locator","connector")
+workflow.add_conditional_edges(
+    "locator",
+    route_standard,
+    {"connector": "connector", "end": END}
+)
 workflow.add_edge("connector","supervisor")
 
 possible_workers = [

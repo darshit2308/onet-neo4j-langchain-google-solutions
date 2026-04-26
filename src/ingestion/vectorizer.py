@@ -1,6 +1,7 @@
 # src/ingestion/vectorizer.py
 import sys
 import os
+import time
 
 # Adds the root directory (POC-LFDT) to the python path
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..')))
@@ -18,7 +19,7 @@ def create_vector_index():
     ON (o.embedding)
     OPTIONS {
       indexConfig: {
-        `vector.dimensions`: 768,
+        `vector.dimensions`: 3072,
         `vector.similarity_function`: 'cosine'
       }
     }
@@ -31,8 +32,8 @@ def create_vector_index():
     except Exception as e:
         print(f"❌ Index Creation Failed: {e}")
 
-def vectorize_occupations(batch_size=50):
-    """Phase 3: Turbo Mode Semantic Enrichment."""
+def vectorize_occupations(batch_size=20):
+    """Phase 3: Rate-Limited Semantic Enrichment (respects free tier)."""
     # 1. Fetch jobs that need embeddings
     to_embed = db.run_query("""
         MATCH (o:Occupation) 
@@ -45,8 +46,11 @@ def vectorize_occupations(batch_size=50):
         return
 
     total_nodes = len(to_embed)
-    print(f"🚀 Turbo Mode: Vectorizing {total_nodes} nodes in batches of {batch_size}...")
+    total_batches = (total_nodes + batch_size - 1) // batch_size
+    print(f"🚀 Vectorizing {total_nodes} nodes in {total_batches} batches of {batch_size}...")
+    print(f"   ⏱️  Rate-limited to ~{batch_size} embeddings every 15s (free tier safe)")
 
+    success_count = 0
     # 2. Process in chunks
     for i in tqdm(range(0, total_nodes, batch_size)):
         batch = to_embed[i : i + batch_size]
@@ -68,10 +72,18 @@ def vectorize_occupations(batch_size=50):
                 for code, vector in zip(batch_codes, batch_vectors)
             ]
             db.run_query(update_query, {"data": data_to_send})
+            success_count += len(batch)
 
         except Exception as e:
-            print(f"⚠️ Batch starting at index {i} failed: {e}")
+            print(f"\n⚠️ Batch starting at index {i} failed: {e}")
+            if "429" in str(e) or "RESOURCE_EXHAUSTED" in str(e):
+                print("   Waiting 60s for quota reset...")
+                time.sleep(60)
             continue
 
-    print("✅ Semantic Enrichment Finished.")
+        # Rate limit: wait between batches to stay under free tier quota
+        if i + batch_size < total_nodes:
+            time.sleep(15)
+
+    print(f"\n✅ Semantic Enrichment Finished. {success_count}/{total_nodes} vectorized.")
 
