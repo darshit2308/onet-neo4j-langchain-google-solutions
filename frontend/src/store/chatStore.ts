@@ -3,7 +3,7 @@
 import { create } from "zustand";
 
 import { api, API_BASE_URL } from "@/lib/api";
-import { clearAuthSession } from "@/lib/auth";
+import { clearAuthSession, getAccessToken } from "@/lib/auth";
 import { AGENT_NODE_ORDER, type AgentNodeStatus, type ChatStreamEvent } from "@/types/agent";
 import type {
   ConversationSummary,
@@ -311,7 +311,7 @@ export const useChatStore = create<ChatStoreState>((set, get) => ({
       try {
         await consumeSseStream(
           `${API_BASE_URL}/chat/stream/${message_id}`,
-          accessToken,
+          getAccessToken() || accessToken,
           controller.signal,
           (event) => {
             if (event === "[DONE]") {
